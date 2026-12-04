@@ -4,4 +4,6 @@
 
 All data corresponding to the free-energy calculations is included in this repository. 
 
+The input files for building the polystyrene chains, equilibrating them in water and placing them next to the protein are in `system_preparation/`.
+
 Future versions will include automated scripts for nanoplastic placement, equilibrations and free-energy calculations. 
