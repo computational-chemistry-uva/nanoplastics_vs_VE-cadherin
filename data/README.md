@@ -14,7 +14,7 @@ columns. Times are in ps.
 
 | Folder              | System                                     |
 |---------------------|--------------------------------------------|
-| `no_plastic`        | VE-cadherin + Ca²⁺, no nanoplastic         |
+| `no_plastic`        | VE-cadherin + Ca²⁺, no nanoplastic (rerun without CAL 402, see below) |
 | `PS10`, `PS20`, `PS40` | VE-cadherin + Ca²⁺ + polystyrene chain of 10 / 20 / 40 monomers |
 | `no_plastic_no_ca`  | VE-cadherin, no nanoplastic, no Ca²⁺       |
 | `2D_BO/PS<N>`       | VE-cadherin + Ca²⁺ + polystyrene chain of N monomers |
@@ -30,8 +30,9 @@ data/
 │   │   ├── COLVAR
 │   │   └── plumed.dat
 │   └── 1D_BUQ/
-│       ├── extension_setup/        setup of the 25 ns extensions
+│       ├── extension_setup/        setup of the 25 ns extensions (PS10, PS20, PS40)
 │       └── <cv>/                   windows chosen by 1D Bayesian quadrature
+│           │                       (no_plastic: COLVAR_0-75ns, plumed_0-75ns.dat)
 │           ├── COLVAR_0-50ns       original 50 ns run
 │           ├── plumed_0-50ns.dat
 │           ├── COLVAR_50-75ns      25 ns extension of that run
@@ -65,9 +66,10 @@ Each file is stored only once.
   - any shared file that is different for this system.
 - **Which version wins.** If a file with the same name is in both `<system>/setup/`
   and `common_setup/`, the one in `<system>/setup/` is the version for that system.
-  - `no_plastic` has its own Ca²⁺ ion files (3 Ca²⁺ per ion chain instead of 2).
+  - `no_plastic` has its own Ca²⁺ ion topologies (CAL 402 removed, see below).
   - `no_plastic_no_ca` has its own protein topologies and no ion files.
-  - Own mdp files: `no_plastic` and `no_plastic_no_ca` all four; `PS20` `emw.mdp`
+  - Own mdp files: `no_plastic` (`eq.mdp`, `prod.mdp`, see below) and `no_plastic_no_ca`
+    all four; `PS20` `emw.mdp`
     and `md.mdp`; `PS10` `md.mdp`. All other systems use the four mdp files in
     `common_setup/`.
 - **Running `grompp`.** The `topol.top` files include their itp files by name, as in
@@ -85,7 +87,7 @@ Each file is stored only once.
    `gmx convert-tpr -extend`. Each window then runs `mdrun` with its own `plumed.dat`.
 3. **PS10 re-equilibration.** The PS10 equilibration was rerun from the same md `.tpr`.
    The PS10 grid windows and the PS10 1D BUQ windows start from this rerun.
-4. **1D BUQ extensions.** For each system, the extensions were set up with a rebuilt
+4. **1D BUQ extensions.** For PS10, PS20 and PS40, the extensions were set up with a rebuilt
    `topol.top` and `extension.mdp` (`1D_BUQ/extension_setup/`). This setup starts from
    the last frame of each 50 ns run, with new velocities. It uses the plastic itp from
    `<system>/setup/`, and the shared itps from `common_setup/` unless
@@ -94,6 +96,29 @@ Each file is stored only once.
 The intermediate structures (solvated, minimised, equilibrated) and the per-window
 output structures are not included.
 
+### `no_plastic`: rerun without CAL 402
+
+Only EC1 is simulated, so the third Ca²⁺ site of each chain (CAL 402) is incomplete. In
+the original no-plastic run both CAL 402 ions left their site within 1 ns of the
+equilibration, and one of them later bound at the dimer interface. The plastic systems
+never had this ion. All no-plastic windows were therefore rerun without it, so that all
+systems have the same Ca²⁺ ions (401 and 403 per chain).
+
+- **`setup/initial_equilibration/`** is the original setup with CAL 402 (`box.gro`, the
+  four mdp files, `topol.top` and ion files with 3 Ca²⁺ per chain): `box.gro` →
+  solvation and ions → `em.mdp`, `emw.mdp` → `posre.mdp` → 200 ns `md.mdp`.
+- **`setup/make_system.py`** takes the last frame of that 200 ns run and removes both
+  CAL 402 ions and the 4 Cl⁻ farthest from the protein (to stay neutral). The result is
+  `setup/system.gro` (solvated, 149,417 atoms, with velocities), with `setup/topol.top`
+  (`CL 138`) and the ion topologies without CAL 402. Protein topologies and position
+  restraints are those of `common_setup/`; `setup/index.ndx` has the thermostat groups.
+- **Re-equilibration:** 5 ns NPT with `setup/eq.mdp` (velocities from `system.gro`).
+- **Windows:** all 20 windows (11 grid, 9 1D BUQ) start from the end of this
+  re-equilibration (`setup/prod.mdp`, `grompp -t eq.cpt`) and run 75 ns in one piece.
+  PLUMED pulls `d1` from 1.6 nm to the centre at 1/3 nm/ns and then holds it there with
+  κ = 500 kcal/mol/nm²; the 1.6 nm window is held at 1.6 nm from the start.
+- GROMACS 2022.5 with PLUMED 2.9.0.
+
 ## COLVAR data
 
 ### Grid windows: `<system>/<cv>/`
@@ -101,7 +126,7 @@ output structures are not included.
 - 11 windows per system, 1.6-6.6 nm in steps of 0.5 nm.
 - Each run is 75 ns. It starts with a short steered pull from 1.6 nm to the window
   centre (column `steer.d1_cntr`), and the rest is umbrella sampling at that centre.
-- **Slower pull.** In `no_plastic` 6.1 and 6.6 and in `PS20` 4.6, 5.1 and 5.6, the pull
+- **Slower pull.** In `PS20` 4.6, 5.1 and 5.6, the pull
   is twice as slow, so these runs are 90 ns.
 - **Analysis window.** The last 40 ns are used: 35-75 ns of sampling, or 50-90 ns for
   the slower-pull runs.
@@ -109,7 +134,7 @@ output structures are not included.
 ### 1D BUQ windows: `<system>/1D_BUQ/<cv>/`
 
 - Present for `no_plastic`, `PS10`, `PS20` and `PS40`.
-- **Two files per window.** Each window was first run for 50 ns (`COLVAR_0-50ns`,
+- **Two files per window** (`PS10`, `PS20`, `PS40`). Each window was first run for 50 ns (`COLVAR_0-50ns`,
   `plumed_0-50ns.dat`) and then extended by 25 ns (`COLVAR_50-75ns`,
   `plumed_50-75ns.dat`). The extension is a separate PLUMED run, so its time column
   restarts at 0. To join the two, add the last time of `COLVAR_0-50ns` to the
@@ -117,9 +142,12 @@ output structures are not included.
 - **Analysis window.** Over the combined 75 ns, the last 40 ns (35-75 ns) are used.
 - **`PS10/1D_BUQ/3.02` and `3.24`** are single continuous 75 ns runs (`COLVAR_0-75ns`,
   `plumed_0-75ns.dat`). They were not run as 50 + 25 ns.
-- **`no_plastic/1D_BUQ/3.10` is a rerun of the 3.1 nm grid window.** It used the 1D BUQ
-  setup (50 + 25 ns). In the free-energy profile built from 1D BUQ + grid windows, it
-  replaces `no_plastic/3.1`. In the grid-only profile, `no_plastic/3.1` is used.
+- **`PS10/1D_BUQ/4.25` and `PS20/1D_BUQ/4.25`** are extra points, also single continuous
+  75 ns runs (`COLVAR_0-75ns`, `plumed_0-75ns.dat`), with times running from 100 to 175 ns.
+- **`no_plastic`** windows are single continuous 75 ns runs (`COLVAR_0-75ns`,
+  `plumed_0-75ns.dat`), see "`no_plastic`: rerun without CAL 402". The 1D BUQ centre
+  3.10 nm is the same as the grid centre 3.1 nm; this run is stored once, in
+  `no_plastic/3.1/`.
 
 ### 2D BO windows: `2D_BO/PS<N>/<cv>/`
 
@@ -144,3 +172,29 @@ output structures are not included.
 | PS16 4.75 | plastic moves away           |
 | PS17 3.28 | negative mean force          |
 | PS31 5.20 | chain unfolding              |
+
+## Derived data
+
+### Mean force and free energy: `<system>/UI_MF_FE.dat`
+
+One row per umbrella window (all grid and 1D BUQ windows of the system, including
+1.6 nm), sorted by `Distribution_Mode`. These are the profiles of the free-energy figure.
+
+- `CV_Value`: window centre (nm).
+- `Distribution_Mode`: mode of the `d1` distribution (kernel density estimate) over the
+  analysis window, the x used for the integration (nm).
+- `Negative_Force`, `Std_Force`: mean and standard deviation (ddof = 1) of −F over 20
+  blocks of 2 ns in the analysis window (the last 40 ns), with F = κ (`d1` − centre)
+  (kcal/mol/nm).
+- `Free_Energy`, `Std_Free_Energy`: per block, the cumulative trapezoidal integral of
+  −F over `Distribution_Mode`, shifted to 0 at the minimum of the mean profile; mean and
+  standard deviation (ddof = 1) over the 20 blocks (kcal/mol).
+
+### Contacts in the grid windows: `<system>/<cv>/*.npy`
+
+- **`protein_contacts.npy`**, float32, shape (frames, 104, 104): for every frame
+  (every 100 ps of the window), the closest distance between heavy atoms (nm) of
+  residue i of chain B and residue j of chain A.
+- **`plastic_contacts.npy`** (PS10, PS20, PS40), shape (frames, 208): for every frame,
+  the number of plastic monomers in contact with each protein residue (chain A residues
+  1-104, then chain B).
