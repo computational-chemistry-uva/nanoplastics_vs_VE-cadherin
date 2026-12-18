@@ -1,0 +1,16 @@
+; plastic topology
+#include "charmm27.ff/forcefield.itp"
+; include plastic parameters
+#include "plastic.itp"
+#include "charmm27.ff/tip3p.itp"
+#include "charmm27.ff/ions.itp"
+
+[ system ]
+ps10 in water
+
+[ molecules ]
+; Compound        nmols
+ ps10             1     
+SOL         3211
+NA               14
+CL               9

@@ -1,0 +1,19 @@
+; ps20 topology
+
+#include "charmm27.ff/forcefield.itp"
+; include plastic parameters
+#include "ps20.itp"
+
+#include "charmm27.ff/tip3p.itp"
+
+#include "charmm27.ff/ions.itp"
+
+[ system ]
+ps20 in water
+
+[ molecules ]
+; Compound        nmols
+ps20                1     
+SOL         19416
+NA               64
+CL               54
