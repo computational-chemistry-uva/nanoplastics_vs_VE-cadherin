@@ -25,10 +25,8 @@ Ion_chain_D         3
 ;   nr       type  resnr residue  atom   cgnr     charge       mass  typeB    chargeB      massB
 ; residue 401 CAL rtp CAL  q +2.0
      1        CAL    401    CAL    CAL      1          2      40.08   ; qtot 2
-; residue 402 CAL rtp CAL  q +2.0
-     2        CAL    402    CAL    CAL      2          2      40.08   ; qtot 4
 ; residue 403 CAL rtp CAL  q +2.0
-     3        CAL    403    CAL    CAL      3          2      40.08   ; qtot 6
+     2        CAL    403    CAL    CAL      2          2      40.08   ; qtot 6
 
 ; Include Position restraint file
 #ifdef POSRES
